@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Online Event Booking System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #4f46e5;
+            margin-bottom: 30px;
+        }
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #4f46e5;
+            margin-bottom: 10px;
+        }
+        .welcome-text {
+            font-size: 24px;
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+        .user-name {
+            color: #4f46e5;
+            font-weight: bold;
+        }
+        .content {
+            margin-bottom: 30px;
+        }
+        .feature-list {
+            background-color: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .feature-list h3 {
+            color: #1f2937;
+            margin-bottom: 15px;
+        }
+        .feature-list ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        .feature-list li {
+            padding: 8px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .feature-list li:last-child {
+            border-bottom: none;
+        }
+        .feature-list li::before {
+            content: "✓";
+            color: #10b981;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .cta-button {
+            display: inline-block;
+            background-color: #4f46e5;
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+            color: #6b7280;
+            font-size: 14px;
+        }
+        .support-info {
+            background-color: #fef3c7;
+            border: 1px solid #f59e0b;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        .support-info h4 {
+            color: #92400e;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">Online Event Booking System</div>
+            <h1 class="welcome-text">Welcome, <span class="user-name">{{ username }}</span>! 🎉</h1>
+        </div>
+
+        <div class="content">
+            <p>Thank you for joining the <strong>Online Event Booking System</strong>! We're excited to have you as part of our community.</p>
+            
+            <p>Your account has been successfully created and you're now ready to discover and book amazing events. Whether you're looking for concerts, workshops, conferences, or local gatherings, we've got you covered.</p>
+
+            <div class="feature-list">
+                <h3>What You Can Do Now:</h3>
+                <ul>
+                    <li>Browse upcoming events in your area</li>
+                    <li>Book tickets securely with multiple payment options</li>
+                    <li>Receive e-tickets directly in your email</li>
+                    <li>Manage your bookings and view purchase history</li>
+                    <li>Get notified about upcoming events</li>
+                </ul>
+            </div>
+
+            <div style="text-align: center;">
+                <a href="http://localhost:5173/events" class="cta-button">Start Exploring Events</a>
+            </div>
+
+            <div class="support-info">
+                <h4>Need Help?</h4>
+                <p>If you have any questions or need assistance, our support team is here to help. Simply reply to this email or contact us at support@eventbooking.com</p>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>This email was sent to {{ user_email }} because you created an account on Online Event Booking System.</p>
+            <p>&copy; 2024 Online Event Booking System. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>
