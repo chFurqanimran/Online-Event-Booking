@@ -5,6 +5,7 @@ import redis
 import asyncio
 import sys
 from celery import Celery
+from celery.schedules import crontab
 from core.config import settings
 from core.logger import logger
 
@@ -32,6 +33,14 @@ celery = Celery(
     task_default_max_retries=3,
     task_default_retry_delay=60,
 )
+
+# Configure Celery Beat schedule for periodic tasks
+celery.conf.beat_schedule = {
+    'check-expired-reservations': {
+        'task': 'check_expired_reservations',
+        'schedule': crontab(minute='*/5'),  # Every 5 minutes
+    },
+}
 
 # Log configuration on startup
 logger.info(f"🚀 Celery configured with broker: {celery.conf.broker_url}")

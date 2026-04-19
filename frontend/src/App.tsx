@@ -1,18 +1,34 @@
 import React from 'react'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, useLocation } from 'react-router-dom'
 import AppRoutes from './routes/AppRoutes'
+import Navbar from './components/layout/Navbar'
+import Footer from './components/layout/Footer'
 
-/**
- * Main App Component
- * 
- * Responsibilities:
- * - Wrap the application with BrowserRouter for routing
- * - Render the main AppRoutes which contains all application screens
- */
+const Shell: React.FC = () => {
+  const location = useLocation()
+  const path = location.pathname.toLowerCase()
+  const hidePatterns = [
+    /^\/auth(\/|$)/,
+    /^\/bookings\/[^/]+\/receipt$/,
+    /^\/checkout(\/|$)/,
+  ]
+  const showNavbar = !hidePatterns.some(rx => rx.test(path))
+
+  return (
+    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
+      {showNavbar && <Navbar />}
+      <main className="container mx-auto flex-grow px-4 py-8">
+        <AppRoutes />
+      </main>
+      <Footer />
+    </div>
+  )
+}
+
 const App: React.FC = () => {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <Shell />
     </BrowserRouter>
   )
 }

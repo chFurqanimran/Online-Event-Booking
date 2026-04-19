@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Mail, Lock, LogIn, AlertCircle, UserPlus } from 'lucide-react';
-import { useAuth } from '../../hooks/user/useAuth';
+import { Link, useNavigate } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../components/ui/Card';
 import { Toast } from '../../components/ui/Toast';
+import api from '../../lib/api/api.ts';
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -22,9 +22,9 @@ const registerSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const Register: React.FC = () => {
-  const { registerMutation } = useAuth();
   const navigate = useNavigate();
   const [errorToast, setErrorToast] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
@@ -34,12 +34,29 @@ const Register: React.FC = () => {
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = (data: RegisterFormValues) => {
-    registerMutation.mutate(data, {
-      onError: (err: any) => {
-        setErrorToast(err.response?.data?.detail || 'Registration failed');
-      },
-    });
+  const onSubmit = async (data: RegisterFormValues) => {
+    setErrorToast(null);
+    setIsSubmitting(true);
+    try {
+      const response = await api.post('/auth/register', {
+        email: data.email,
+        password: data.password,
+      });
+      const email = response?.data?.email || data.email;
+      const token = response?.data?.token || '';
+      if (token && email) {
+        sessionStorage.setItem(`signup_otp_token:${email}`, token);
+      }
+      navigate(`/auth/verify-email?email=${encodeURIComponent(email)}`);
+    } catch (err: any) {
+      const message =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Registration failed';
+      setErrorToast(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -82,10 +99,11 @@ const Register: React.FC = () => {
             <Button
               type="submit"
               className="w-full"
-              isLoading={registerMutation.isPending}
+              isLoading={isSubmitting}
+              disabled={isSubmitting}
             >
               <UserPlus className="mr-2 h-4 w-4" />
-              Sign Up
+              Register
             </Button>
           </form>
         </CardContent>

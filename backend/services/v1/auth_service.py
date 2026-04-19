@@ -143,64 +143,17 @@ class AuthService:
             
             logger.info(f"OTP generated for {request.email}: {otp}")
             
-            # Create OTP email content
-            html_content = f"""
-            <html>
-            <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-                <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-                    <div style="text-align: center; margin-bottom: 30px;">
-                        <h1 style="color: #4f46e5; margin-bottom: 10px;">🔐 Password Reset OTP</h1>
-                        <p style="color: #6b7280; font-size: 16px;">Your one-time password for account recovery</p>
-                    </div>
-                    
-                    <div style="background-color: #f8fafc; padding: 25px; border-radius: 10px; margin: 20px 0; border-left: 4px solid #4f46e5;">
-                        <h2 style="color: #4f46e5; margin-top: 0;">Your OTP Code</h2>
-                        <div style="margin: 15px 0;">
-                            <p style="font-size: 24px; font-weight: bold; color: #1f2937; letter-spacing: 3px; text-align: center; background-color: #e0e7ff; padding: 15px; border-radius: 8px;">
-                                {otp}
-                            </p>
-                        </div>
-                        <p style="color: #6b7280; font-size: 14px;">
-                            This OTP will expire in <strong>60 seconds</strong>.
-                        </p>
-                    </div>
-                    
-                    <div style="background-color: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
-                        <h3 style="color: #d97706; margin-top: 0;">⚠️ Important</h3>
-                        <ul style="margin: 10px 0; padding-left: 20px;">
-                            <li>Never share this OTP with anyone</li>
-                            <li>We will never ask for your OTP via phone</li>
-                            <li>If you didn't request this, please ignore this email</li>
-                        </ul>
-                    </div>
-                    
-                    <div style="text-align: center; margin: 30px 0;">
-                        <p style="color: #6b7280; font-size: 14px;">
-                            If you have any issues, please contact our support team.
-                        </p>
-                    </div>
-                    
-                    <div style="text-align: center; padding: 20px; border-top: 1px solid #e5e7eb; margin-top: 30px;">
-                        <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                            This is an automated message. Please do not reply to this email.<br>
-                            © 2026 Online Event Booking System. All rights reserved.
-                        </p>
-                    </div>
-                </div>
-            </body>
-            </html>
-            """
-            
-            # Send OTP email using Celery task for reliability
+            # Send OTP email using Celery task with HTML template
             try:
                 from tasks.v1.email_tasks_sync import send_otp_email
                 from core.celery_worker import celery
                 
-                # Queue email task using Celery with correct parameters
+                # Queue email task using Celery with template parameters
                 result = send_otp_email.delay(
                     to_email=request.email,
-                    subject="Password Reset OTP - Online Event Booking System ",
-                    html_body=html_content
+                    otp=otp,
+                    expiry_time=60,  # 60 seconds expiry
+                    project_name="Online Event Booking System"
                 )
                 
                 logger.info(f"OTP email task queued successfully for {request.email}")

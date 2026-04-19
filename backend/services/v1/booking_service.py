@@ -5,12 +5,12 @@ Contains all business logic for booking operations including:
 - Receipt upload and file management
 - Booking cancellation and seat refund
 - Booking retrieval and listing
-- WebSocket broadcasting for real-time updates
 """
 
 import uuid
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import List
 from io import BytesIO
 
@@ -20,10 +20,10 @@ from sqlalchemy.orm import selectinload
 from minio import Minio
 from uuid import UUID
 
-from models.v1 import Event, Booking, Ticket, BookingLog, User, PaymentReceipt
+from models.v1 import User, Event, Booking, Ticket, PaymentReceipt, BookingLog
+from enums.v1 import BookingStatus, TicketStatus, EventStatus, UserRole
 from schemas.v1 import BookingCreate, BookingOut, PaymentReceiptOut
 from schemas.v1.booking_response import BookingResponse, TicketResponse, EventResponse
-from enums.v1 import BookingStatus, TicketStatus, EventStatus, UserRole
 from core.logger import logger
 from core.config import settings
 
@@ -96,47 +96,69 @@ class BookingService:
                 )
 
             # Reserve seats
+            old_seats = event.available_seats
             event.available_seats -= booking_in.num_tickets
             total_price = event.price * booking_in.num_tickets
+            
+            logger.info(f"🪑 Seat reservation: {old_seats} -> {event.available_seats} (-{booking_in.num_tickets})")
 
-            # Create Booking
-            booking = Booking(
-                user_id=current_user.id,
-                event_id=event.id,
-                num_tickets=booking_in.num_tickets,
-                total_price=total_price,
-                status=BookingStatus.PENDING
-            )
-            self.db.add(booking)
-            await self.db.flush()   # Generate booking.id for tickets
+            # Create Booking with RESERVED status and 1-minute expiry
+            try:
+                booking = Booking(
+                    user_id=current_user.id,
+                    event_id=event.id,
+                    num_tickets=booking_in.num_tickets,
+                    total_price=total_price,
+                    status=BookingStatus.RESERVED,
+                    reserved_until=datetime.now(ZoneInfo("Asia/Karachi")) + timedelta(minutes=2)
+                )
+                self.db.add(booking)
+                await self.db.flush()   # Generate booking.id for tickets
+                logger.info(f"📅 Booking created: ID={booking.id}, Status={booking.status}, Reserved Until={booking.reserved_until}")
+            except Exception as e:
+                # Rollback seat reservation if booking creation fails
+                logger.error(f"❌ Booking creation failed: {str(e)}")
+                event.available_seats += booking_in.num_tickets
+                logger.info(f"🔄 Seats rolled back: {event.available_seats} -> {old_seats}")
+                raise
 
             # Create Tickets
             tickets = []
-            for i in range(booking_in.num_tickets):
-                row = chr(65 + (i // 10))
-                seat_num = (i % 10) + 1
-                seat_label = f"{row}{seat_num}"
+            try:
+                for i in range(booking_in.num_tickets):
+                    row = chr(65 + (i // 10))
+                    seat_num = (i % 10) + 1
+                    seat_label = f"{row}{seat_num}"
 
-                ticket = Ticket(
-                    booking_id=booking.id,
-                    event_id=event.id,
-                    seat_number=seat_label,
-                    ticket_code=uuid.uuid4().hex[:12].upper(),
-                    status=TicketStatus.VALID
-                )
-                self.db.add(ticket)
-                tickets.append(ticket)
+                    ticket = Ticket(
+                        booking_id=booking.id,
+                        event_id=event.id,
+                        seat_number=seat_label,
+                        ticket_code=uuid.uuid4().hex[:12].upper(),
+                        status=TicketStatus.VALID
+                    )
+                    self.db.add(ticket)
+                    tickets.append(ticket)
+                
+                logger.info(f"🎟️ Created {len(tickets)} tickets for booking {booking.id}")
+            except Exception as e:
+                # Rollback everything if ticket creation fails
+                logger.error(f"❌ Ticket creation failed: {str(e)}")
+                event.available_seats += booking_in.num_tickets
+                logger.info(f"🔄 Seats rolled back due to ticket error: {event.available_seats} -> {old_seats}")
+                raise
 
             # Create Booking Log
             log = BookingLog(
                 booking_id=booking.id,
                 user_id=current_user.id,
                 action="created",
-                new_status=BookingStatus.PENDING.value,
+                new_status=BookingStatus.RESERVED.value,
                 details={
                     "event_id": str(event.id),
                     "num_tickets": booking_in.num_tickets,
-                    "total_price": float(total_price)
+                    "total_price": float(total_price),
+                    "reserved_until": booking.reserved_until.isoformat() if booking.reserved_until else None
                 }
             )
             self.db.add(log)
@@ -251,6 +273,18 @@ class BookingService:
         if not booking or booking.user_id != current_user.id:
             from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="Booking not found")
+
+        # Validate booking status - only allow receipt upload for RESERVED bookings
+        if booking.status != BookingStatus.RESERVED:
+            from fastapi import HTTPException
+            if booking.status == BookingStatus.EXPIRED:
+                raise HTTPException(status_code=400, detail="This booking has expired. Seats have been released.")
+            elif booking.status == BookingStatus.CANCELLED:
+                raise HTTPException(status_code=400, detail="This booking has been cancelled.")
+            elif booking.status == BookingStatus.CONFIRMED:
+                raise HTTPException(status_code=400, detail="This booking has already been confirmed.")
+            else:
+                raise HTTPException(status_code=400, detail="This booking is no longer valid for payment receipt upload.")
 
         # Validate file type and size
         if content_type not in ["application/pdf", "image/jpeg", "image/png"]:

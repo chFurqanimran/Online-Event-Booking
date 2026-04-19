@@ -7,8 +7,6 @@ import { Button } from '../../../components/ui/Button';
 import { Toast } from '../../../components/ui/Toast';
 import { Badge } from '../../../components/ui/Badge';
 import { formatCurrency } from '../../../lib/utils';
-import Navbar from '../../../components/layout/Navbar';
-import Footer from '../../../components/layout/Footer';
 import LoadingSpinner from '../../../components/common/LoadingSpinner';
 import ErrorMessage from '../../../components/common/ErrorMessage';
 
@@ -67,11 +65,9 @@ const UploadReceipt: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col bg-zinc-950">
-        <Navbar />
         <div className="flex-grow flex items-center justify-center">
           <LoadingSpinner fullPage label="Loading booking details..." />
         </div>
-        <Footer />
       </div>
     );
   }
@@ -79,7 +75,6 @@ const UploadReceipt: React.FC = () => {
   if (!booking) {
     return (
       <div className="flex min-h-screen flex-col bg-zinc-950">
-        <Navbar />
         <div className="flex-grow flex items-center justify-center">
           <ErrorMessage 
             fullPage 
@@ -87,15 +82,12 @@ const UploadReceipt: React.FC = () => {
             onRetry={() => navigate('/bookings')} 
           />
         </div>
-        <Footer />
       </div>
     );
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950">
-      <Navbar />
-      
       <main className="container mx-auto flex-grow px-4 py-8">
         <div className="mx-auto max-w-2xl space-y-8">
       <Button 
@@ -206,7 +198,6 @@ const UploadReceipt: React.FC = () => {
       )}
         </div>
       </main>
-      <Footer />
     </div>
   );
 };

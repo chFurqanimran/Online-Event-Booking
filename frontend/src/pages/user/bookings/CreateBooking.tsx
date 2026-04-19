@@ -7,8 +7,6 @@ import { Button } from '../../../components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/Card';
 import { Toast } from '../../../components/ui/Toast';
 import { formatDate, formatCurrency } from '../../../lib/utils';
-import Navbar from '../../../components/layout/Navbar';
-import Footer from '../../../components/layout/Footer';
 import LoadingSpinner from '../../../components/common/LoadingSpinner';
 import ErrorMessage from '../../../components/common/ErrorMessage';
 
@@ -125,13 +123,11 @@ const CreateBooking: React.FC = () => {
   if (isError || !event) {
     return (
       <div className="flex min-h-screen flex-col bg-zinc-950">
-        <Navbar />
         <ErrorMessage 
           fullPage 
           message="Could not find the event you are trying to book." 
           onRetry={() => refetch()} 
         />
-        <Footer />
       </div>
     );
   }
@@ -140,7 +136,6 @@ const CreateBooking: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950">
-      
 
       <main className="container mx-auto flex-grow px-4 py-8">
         <div className="mx-auto max-w-4xl">
@@ -273,7 +268,6 @@ const CreateBooking: React.FC = () => {
           </div>
         </div>
       </main>
-
       {toast && (
         <Toast 
           message={toast.message} 
@@ -281,8 +275,6 @@ const CreateBooking: React.FC = () => {
           onClose={() => setToast(null)} 
         />
       )}
-
-      <Footer />
     </div>
   );
 };

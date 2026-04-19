@@ -31,12 +31,20 @@ const Login: React.FC = () => {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = (data: LoginFormValues) => {
-    loginMutation.mutate(data, {
-      onError: (err: any) => {
-        setErrorToast(err.response?.data?.detail || 'Invalid credentials');
-      },
-    });
+  const onSubmit = async (data: LoginFormValues) => {
+    try {
+      await loginMutation.mutateAsync(data);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const detail: string = err?.response?.data?.detail || err?.message || '';
+      const isAuthError = status === 401 || /invalid|wrong/i.test(detail);
+      if (isAuthError) {
+        setErrorToast('Invalid email or password');
+      } else {
+        setErrorToast('Login failed. Please try again.');
+      }
+      // Do not redirect on auth errors. Stay on the login page.
+    }
   };
 
   return (

@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui
 import { Skeleton } from '../../../components/ui/Skeleton';
 import { formatDate, formatCurrency, formatDateTime } from '../../../lib/utils';
 
+
 const BookingDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -23,6 +24,8 @@ const BookingDetail: React.FC = () => {
       case 'confirmed': return 'success';
       case 'pending': return 'warning';
       case 'cancelled': return 'danger';
+      case 'expired': return 'warning';
+      case 'reserved': return 'secondary';
       default: return 'default';
     }
   };
@@ -64,18 +67,28 @@ const BookingDetail: React.FC = () => {
           </Button>
           <div className="flex items-center space-x-3">
             <h1 className="text-3xl font-bold text-white">Booking Detail</h1>
-            <Badge variant={getStatusVariant(booking.status)} className="text-sm">
-              {booking.status.toUpperCase()}
+            <Badge variant={getStatusVariant(booking.status as string)} className="text-sm">
+              {(booking.status as string).toUpperCase()}
             </Badge>
           </div>
           <p className="text-sm text-zinc-500 font-mono">Reference: #{booking.id}</p>
         </div>
 
         <div className="flex items-center space-x-3">
-          {booking.status === 'pending' && !booking.payment_receipt_url && (
+          {(booking.status as string) === 'reserved' && !booking.payment_receipt_url && (
             <Button onClick={() => navigate(`/bookings/${booking.id}/receipt`)}>
               Upload Receipt
             </Button>
+          )}
+          {(booking.status as string) === 'expired' && (
+            <div className="text-sm text-amber-400 bg-amber-500/10 px-3 py-2 rounded-lg border border-amber-500/30">
+              This reservation has expired. Seats have been released.
+            </div>
+          )}
+          {(booking.status as string) === 'cancelled' && (
+            <div className="text-sm text-rose-400 bg-rose-500/10 px-3 py-2 rounded-lg border border-rose-500/30">
+              This booking has been cancelled.
+            </div>
           )}
           <Button variant="outline" size="icon">
             <Share2 size={18} />
@@ -127,45 +140,81 @@ const BookingDetail: React.FC = () => {
               Your Tickets ({booking.tickets.length})
             </h3>
             
-            {booking.status === 'confirmed' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {booking.tickets.map((ticket) => (
-                  <Card key={ticket.id} className="border-zinc-800 bg-zinc-900 shadow-lg border-l-4 border-l-emerald-500">
-                    <CardContent className="p-6">
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="space-y-1">
-                          <p className="text-xs text-zinc-500 uppercase tracking-widest">Seat Number</p>
-                          <p className="text-xl font-bold text-white">{ticket.seat_number}</p>
-                        </div>
-                        <Badge variant="success">Valid</Badge>
+            {(() => {
+              switch (booking.status as string) {
+                case 'confirmed':
+                  return (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {booking.tickets.map((ticket) => (
+                        <Card key={ticket.id} className="border-zinc-800 bg-zinc-900 shadow-lg border-l-4 border-l-emerald-500">
+                          <CardContent className="p-6">
+                            <div className="flex justify-between items-start mb-4">
+                              <div className="space-y-1">
+                                <p className="text-xs text-zinc-500 uppercase tracking-widest">Seat Number</p>
+                                <p className="text-xl font-bold text-white">{ticket.seat_number}</p>
+                              </div>
+                              <Badge variant="success">Valid</Badge>
+                            </div>
+                            <div className="space-y-1 pt-4 border-t border-zinc-800">
+                              <p className="text-xs text-zinc-500 uppercase tracking-widest">Ticket Code</p>
+                              <p className="font-mono text-indigo-400 text-sm tracking-wider">{ticket.ticket_code}</p>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  );
+                case 'expired':
+                  return (
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 text-center space-y-4">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+                        <Clock size={24} />
                       </div>
-                      <div className="space-y-1 pt-4 border-t border-zinc-800">
-                        <p className="text-xs text-zinc-500 uppercase tracking-widest">Ticket Code</p>
-                        <p className="font-mono text-indigo-400 text-sm tracking-wider">{ticket.ticket_code}</p>
+                      <div className="space-y-2">
+                        <p className="text-lg font-semibold text-zinc-200">Reservation Expired</p>
+                        <p className="text-sm text-zinc-500 max-w-md mx-auto">
+                          This reservation has expired and seats have been released. 
+                          Please create a new booking to continue.
+                        </p>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 text-center space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
-                  <Clock size={24} />
-                </div>
-                <div className="space-y-2">
-                  <p className="text-lg font-semibold text-zinc-200">Payment Verification Required</p>
-                  <p className="text-sm text-zinc-500 max-w-md mx-auto">
-                    Your tickets will be generated once your payment is verified by the administrator. 
-                    {booking.payment_receipt_url ? ' Verification is currently in progress.' : ' Please upload your receipt to start the process.'}
-                  </p>
-                </div>
-                {!booking.payment_receipt_url && (
-                  <Button size="sm" onClick={() => navigate(`/bookings/${booking.id}/receipt`)}>
-                    Upload Receipt Now
-                  </Button>
-                )}
-              </div>
-            )}
+                    </div>
+                  );
+                case 'cancelled':
+                  return (
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 text-center space-y-4">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
+                        <AlertCircle size={24} />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-lg font-semibold text-zinc-200">Booking Cancelled</p>
+                        <p className="text-sm text-zinc-500 max-w-md mx-auto">
+                          This booking has been cancelled and is no longer valid.
+                        </p>
+                      </div>
+                    </div>
+                  );
+                default: // 'pending' or 'reserved'
+                  return (
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 text-center space-y-4">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+                        <Clock size={24} />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-lg font-semibold text-zinc-200">Payment Verification Required</p>
+                        <p className="text-sm text-zinc-500 max-w-md mx-auto">
+                          Your tickets will be generated once your payment is verified by the administrator. 
+                          {booking.payment_receipt_url ? ' Verification is currently in progress.' : ' Please upload your receipt to start the process.'}
+                        </p>
+                      </div>
+                      {!booking.payment_receipt_url && (
+                        <Button size="sm" onClick={() => navigate(`/bookings/${booking.id}/receipt`)}>
+                          Upload Receipt Now
+                        </Button>
+                      )}
+                    </div>
+                  );
+              }
+            })()}
           </div>
         </div>
 
@@ -183,7 +232,7 @@ const BookingDetail: React.FC = () => {
               <div className="flex justify-between text-sm">
                 <span className="text-zinc-400">Status</span>
                 <span className={`font-semibold ${
-                  booking.status === 'confirmed' ? 'text-emerald-400' : 'text-amber-400'
+                  (booking.status as string) === 'confirmed' ? 'text-emerald-400' : 'text-amber-400'
                 }`}>
                   {booking.status.toUpperCase()}
                 </span>

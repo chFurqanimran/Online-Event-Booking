@@ -5,6 +5,7 @@ Handles email-related Celery tasks using synchronous SQLAlchemy.
 This avoids async event loop issues on Windows.
 """
 
+from celery.schedules import crontab
 from celery import shared_task
 from fastapi_mail import FastMail, MessageSchema, MessageType, ConnectionConfig
 from jinja2 import Environment, FileSystemLoader
@@ -66,23 +67,45 @@ def send_welcome_email_task(user_email: str, username: str):
 @shared_task(name="send_otp_email")
 def send_otp_email(
     to_email: str,
-    subject: str,
-    html_body: str
+    otp: str,
+    expiry_time: int = 60,
+    project_name: str = "Online Event Booking System"
 ):
     """
-    Task to send OTP emails with proper parameter names.
+    Celery task to send OTP email using HTML template.
+    Uses synchronous database access to avoid Windows async issues.
     """
+    logger.info(f"🔐 OTP EMAIL TASK: Starting for email: {to_email}")
+    logger.info(f"🔐 OTP EMAIL TASK: OTP: {otp}, Expiry: {expiry_time}s")
+    
     try:
-        # Send email using async service in safe context
-        success = run_async_in_sync_context(
-            email_service.send_email(to_email, subject, html_body)
+        # Load and render OTP email template
+        template = jinja_env.get_template("otp_email.html")
+        html_content = template.render(
+            otp=otp,
+            email=to_email,
+            expiry_time=expiry_time,
+            project_name=project_name
         )
         
-        logger.info(f"OTP email sent successfully to {to_email}")
-        return success
+        # Send OTP email using async service in safe context
+        success = run_async_in_sync_context(
+            email_service.send_email(
+                to_email=to_email,
+                subject=f"OTP Verification - {project_name}",
+                html_content=html_content
+            )
+        )
         
+        if success:
+            logger.info(f"🔐 OTP EMAIL TASK: Sent successfully to {to_email}")
+            return True
+        else:
+            logger.error(f"🔐 OTP EMAIL TASK: Failed to send to {to_email}")
+            return False
+            
     except Exception as e:
-        logger.error(f"Failed to send OTP email to {to_email}: {str(e)}")
+        logger.error(f"🔐 OTP EMAIL TASK: Error for {to_email}: {str(e)}")
         return False
 
 
@@ -281,3 +304,72 @@ def test_email_tasks_sync():
 if __name__ == "__main__":
     # Run test if executed directly
     test_email_tasks_sync()
+
+
+# Periodic task to check for expired reservations
+@shared_task(name="check_expired_reservations")
+def check_expired_reservations():
+    """
+    Periodic task to check for expired reservations and release seats.
+    Runs every 5 minutes to find and expire bookings past their reservation time.
+    """
+    logger.info("🕐 EXPIRED RESERVATIONS CHECK: Starting")
+    
+    try:
+        # Use synchronous database session
+        db = get_sync_db()
+        
+        try:
+            # Find all bookings that are RESERVED and past their reservation time
+            from models.v1 import Booking, Event, Ticket
+            from enums.v1 import BookingStatus, TicketStatus
+            from sqlalchemy import and_
+            from datetime import datetime, timedelta
+            from zoneinfo import ZoneInfo
+            
+            expired_bookings = db.query(Booking).filter(
+                and_(
+                    Booking.status == BookingStatus.RESERVED,
+                    Booking.reserved_until < datetime.now(ZoneInfo("Asia/Karachi"))
+                )
+            ).all()
+            
+            logger.info(f"🕐 Found {len(expired_bookings)} expired reservations")
+            
+            for booking in expired_bookings:
+                logger.info(f"🕐 Processing expired booking: {booking.id}")
+                
+                # Get the event to release seats back
+                event = db.query(Event).filter(Event.id == booking.event_id).first()
+                if event:
+                    # Release seats back to event
+                    old_seats = event.available_seats
+                    event.available_seats += booking.num_tickets
+                    new_seats = event.available_seats
+                    
+                    logger.info(f"🕐 Seats released: {old_seats} -> {new_seats} (+{booking.num_tickets})")
+                    
+                    # Update associated tickets to CANCELLED status (not EXPIRED)
+                    db.query(Ticket).filter(Ticket.booking_id == booking.id).update(
+                        {"status": TicketStatus.CANCELLED}
+                    )
+                    
+                    logger.info(f"🕐 Updated {booking.num_tickets} tickets to CANCELLED status")
+                
+                # Update booking status to EXPIRED
+                booking.status = BookingStatus.EXPIRED
+                logger.info(f"🕐 Booking {booking.id} status changed to EXPIRED")
+            
+            # Commit all changes
+            db.commit()
+            logger.info(f"🕐 Successfully processed {len(expired_bookings)} expired reservations")
+            
+        finally:
+            db.close()
+            
+    except Exception as e:
+        logger.error(f"🕐 ERROR in expired reservations check: {str(e)}")
+        return False
+    
+    logger.info("🕐 EXPIRED RESERVATIONS CHECK: Completed")
+    return True

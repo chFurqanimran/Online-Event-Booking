@@ -13,10 +13,10 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, desc
+from sqlalchemy import select, func, desc, update
 from sqlalchemy.orm import selectinload
 
-from models.v1 import Event, Booking, User, PaymentReceipt, BookingLog
+from models.v1 import Event, Booking, User, PaymentReceipt, BookingLog, Ticket
 from schemas.v1 import (
     BookingOut, 
     PaymentReceiptOut, 
@@ -26,7 +26,7 @@ from schemas.v1 import (
     EventOut, 
     EventList
 )
-from enums.v1 import BookingStatus, UserRole, EventStatus
+from enums.v1 import BookingStatus, UserRole, EventStatus, TicketStatus
 from core.logger import logger
 
 
@@ -270,7 +270,12 @@ class AdminService:
             query = (
                 select(PaymentReceipt)
                 .where(PaymentReceipt.id == receipt_id)
-                .options(selectinload(PaymentReceipt.booking))
+                .options(
+                    selectinload(PaymentReceipt.booking)
+                        .selectinload(Booking.event),
+                    selectinload(PaymentReceipt.booking)
+                        .selectinload(Booking.tickets)
+                )
                 .with_for_update()
             )
             result = await self.db.execute(query)
@@ -292,11 +297,30 @@ class AdminService:
             booking = receipt.booking
             old_status = booking.status
             
-            # Update receipt and booking based on status
-            if status == 'rejected':
+            # Normalize and strictly detect rejection intent
+            decision_text = (status or "").strip().lower()
+            rejection_keywords = ("reject", "cancel", "deny", "decline", "rejected", "cancelled")
+            is_rejection = any(k in decision_text for k in rejection_keywords)
+            is_approval = not is_rejection
+
+            # Update receipt and booking based on decision
+            if is_rejection:
+                logger.warning("🔥 REJECT BUTTON CLICKED - Executing REJECTION PATH "
+                               f"(receipt_id={receipt_id}, booking_id={booking.id})")
                 # Reject the receipt and cancel the booking
                 receipt.verified = True  # Mark as processed
                 booking.status = BookingStatus.CANCELLED
+                
+                # Release seats back to the event
+                if booking.event:
+                    booking.event.available_seats += booking.num_tickets
+                
+                # Cancel all associated tickets
+                await self.db.execute(
+                    update(Ticket)
+                    .where(Ticket.booking_id == booking.id)
+                    .values(status=TicketStatus.CANCELLED)
+                )
                 
                 # Create audit log
                 log = BookingLog(
@@ -309,9 +333,35 @@ class AdminService:
                 
                 logger.info(f"Receipt rejected: receipt_id={receipt_id}, booking_id={booking.id}")
                 
+                # Send rejection email only (no confirmation, no PDF)
+                try:
+                    from services.email_service_production import EmailService, jinja_env
+                    email_service = EmailService()
+                    template = jinja_env.get_template("booking_rejected.html")
+                    html_content = template.render(
+                        booking_id=str(booking.id),
+                        event_name=booking.event.name if booking.event else "Event",
+                        event_date=booking.event.date if booking.event else "",
+                        event_venue=booking.event.venue if booking.event else "",
+                        num_tickets=booking.num_tickets,
+                        total_price=booking.total_price,
+                        user_email=booking.user.email if booking.user else ""
+                    )
+                    await email_service.send_email(
+                        to_email=booking.user.email,
+                        subject=f"Booking Rejected - {booking.event.name} ❌" if booking.event else "Booking Rejected ❌",
+                        html_content=html_content
+                    )
+                    logger.info(f"Rejection email dispatched for booking {booking.id}")
+                except Exception as email_err:
+                    logger.error(f"Failed to send rejection email for booking {booking.id}: {email_err}")
+                
             else:
-                # Default: verify the receipt and confirm booking
+                logger.info("🟢 APPROVE BUTTON CLICKED - Executing APPROVAL PATH "
+                            f"(receipt_id={receipt_id}, booking_id={booking.id})")
+                # Default: verify the receipt and confirm booking (from RESERVED to CONFIRMED)
                 receipt.verified = True
+                old_booking_status = booking.status
                 booking.status = BookingStatus.CONFIRMED
                 
                 # Create audit log
@@ -319,11 +369,16 @@ class AdminService:
                     booking_id=booking.id, 
                     user_id=current_admin.id, 
                     action="receipt_verified",
-                    old_status=old_status.value if old_status else None,
-                    new_status=BookingStatus.CONFIRMED.value
+                    old_status=old_booking_status.value if old_booking_status else None,
+                    new_status=BookingStatus.CONFIRMED.value,
+                    details={
+                        "receipt_id": str(receipt_id),
+                        "previous_status": old_booking_status.value if old_booking_status else None,
+                        "original_status": status
+                    }
                 )
                 
-                logger.info(f"Receipt verified: receipt_id={receipt_id}, booking_id={booking.id}")
+                logger.info(f"Receipt verified: receipt_id={receipt_id}, booking_id={booking.id}, status: {old_booking_status} -> CONFIRMED")
                 
                 # Trigger Celery tasks for verification only
                 try:

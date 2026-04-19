@@ -20,6 +20,7 @@ class Booking(Base):
     num_tickets: Mapped[int] = mapped_column(Integer, nullable=False)
     total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     status: Mapped[BookingStatus] = mapped_column(Enum(BookingStatus), default=BookingStatus.PENDING, nullable=False)
+    reserved_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     booking_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     payment_receipt_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
 

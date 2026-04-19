@@ -11,8 +11,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Toast } from '../../components/ui/Toast';
 import { formatDate, formatCurrency } from '../../lib/utils';
-import Navbar from '../../components/layout/Navbar';
-import Footer from '../../components/layout/Footer';
+ 
 
 const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -138,14 +137,12 @@ const EventDetail: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex min-h-screen flex-col bg-zinc-950">
-        <Navbar />
         <div className="flex flex-grow items-center justify-center">
           <div className="text-center">
             <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-indigo-500 border-t-transparent"></div>
             <p className="mt-4 text-zinc-400">Loading event details...</p>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
@@ -158,7 +155,6 @@ const EventDetail: React.FC = () => {
     
     return (
       <div className="flex min-h-screen flex-col bg-zinc-950">
-        <Navbar />
         <div className="flex flex-grow flex-col items-center justify-center space-y-4 px-4 text-center">
           {isValidationError || isBadRequest ? (
             <>
@@ -222,15 +218,12 @@ const EventDetail: React.FC = () => {
             </Button>
           </div>
         </div>
-        <Footer />
       </div>
     );
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950">
-      <Navbar />
-      
       <main className="container mx-auto flex-grow px-4 py-8">
         <Button 
           variant="ghost" 
@@ -387,7 +380,7 @@ const EventDetail: React.FC = () => {
         />
       )}
 
-      <Footer />
+      
     </div>
   );
 };

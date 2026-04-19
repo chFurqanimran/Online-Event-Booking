@@ -8,8 +8,6 @@ import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { formatDate, formatCurrency } from '../../lib/utils';
-import Navbar from '../../components/layout/Navbar';
-import Footer from '../../components/layout/Footer';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ErrorMessage from '../../components/common/ErrorMessage';
 
@@ -31,8 +29,6 @@ const EventsList: React.FC = () => {
 
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950">
-      <Navbar />
-      
       <main className="container mx-auto flex-grow px-4 py-8">
         {/* Hero & Search Section */}
         <section className="mb-12 flex flex-col items-center justify-center space-y-6 text-center py-16">
@@ -195,8 +191,6 @@ const EventsList: React.FC = () => {
           )}
         </section>
       </main>
-
-      <Footer />
     </div>
   );
 };

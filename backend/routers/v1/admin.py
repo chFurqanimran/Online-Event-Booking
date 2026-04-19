@@ -16,6 +16,7 @@ from schemas.v1 import (
     EventOut, 
     EventList
 )
+from schemas.v1.receipt import ReceiptVerifyIn
 from enums.v1 import BookingStatus
 from models.v1 import User
 
@@ -158,11 +159,13 @@ async def verify_receipt(
     receipt_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_admin: Annotated[User, Depends(get_current_admin)],
-    status: Optional[str] = None
+    status: Optional[str] = None,
+    payload: Optional[ReceiptVerifyIn] = None,
 ):
     """
     Verify or reject a payment receipt and update associated booking.
-    Status parameter allows for both verification and rejection.
+    Accepts status via query string or JSON body.
     """
+    derived_status = (payload.status if payload and payload.status is not None else status)
     admin_service = AdminService(db)
-    return await admin_service.verify_receipt(receipt_id, current_admin, status)
+    return await admin_service.verify_receipt(receipt_id, current_admin, derived_status)
